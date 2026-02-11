@@ -143,7 +143,7 @@ class MelganFeatureLoss(nn.Module):
         loss_feats = 0
         for fake_feat, real_feat in zip(fake_feats, real_feats):
             loss_feats += self.loss_func(fake_feat, real_feat)
-        loss_feats /= len(fake_feats) + len(real_feats)
+        loss_feats /= len(fake_feats)
         return loss_feats
 
 
@@ -175,10 +175,10 @@ def _apply_D_loss(scores_fake, scores_real, loss_func):
     if isinstance(scores_fake, list):
         # multi-scale loss
         for score_fake, score_real in zip(scores_fake, scores_real):
-            total_loss, real_loss, fake_loss = loss_func(score_fake=score_fake, score_real=score_real)
+            total_loss, cur_real_loss, cur_fake_loss = loss_func(score_fake=score_fake, score_real=score_real)
             loss += total_loss
-            real_loss += real_loss
-            fake_loss += fake_loss
+            real_loss += cur_real_loss
+            fake_loss += cur_fake_loss
         # normalize loss values with number of scales
         loss /= len(scores_fake)
         real_loss /= len(scores_real)
@@ -252,13 +252,13 @@ class GeneratorLoss(nn.Module):
             adv_loss += self.mse_gan_loss_weight * mse_fake_loss
 
         # multiscale Hinge adversarial loss
-        if self.use_hinge_gan_loss and not scores_fake is not None:
+        if self.use_hinge_gan_loss and scores_fake is not None:
             hinge_fake_loss = _apply_G_adv_loss(scores_fake, self.hinge_loss)
             return_dict['G_hinge_fake_loss'] = hinge_fake_loss
             adv_loss += self.hinge_gan_loss_weight * hinge_fake_loss
 
         # Feature Matching Loss
-        if self.use_feat_match_loss and not feats_fake:
+        if self.use_feat_match_loss and feats_fake is not None:
             feat_match_loss = self.feat_match_loss(feats_fake, feats_real)
             return_dict['G_feat_match_loss'] = feat_match_loss
             adv_loss += self.feat_match_loss_weight * feat_match_loss
